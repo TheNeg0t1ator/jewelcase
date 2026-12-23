@@ -137,6 +137,7 @@ def add_title(img, title):
     img = img.convert("RGBA")
     w, h = img.size
     path = next((p for p in ("C:/Windows/Fonts/arialbd.ttf",
+                             "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
                              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf") if os.path.exists(p)), None)
     size = int(h * 0.075)
     font = ImageFont.truetype(path, size) if path else ImageFont.load_default(size)

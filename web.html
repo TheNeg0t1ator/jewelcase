@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jewelcase</title>
+<style>
+  :root { color-scheme: dark; --bg:#0d0e12; --panel:#171920; --panel2:#20232d; --accent:#7c5cff; --text:#eceef4; --muted:#8a90a2; --warn:#f0b45a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.4 system-ui, sans-serif; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:20px; max-width:1300px; margin:auto; padding:20px; }
+  h1 { grid-column:1/-1; margin:0; font-size:22px; }
+  button, input, textarea, select { font:inherit; color:inherit; border:0; border-radius:12px; background:var(--panel2); padding:10px 16px; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .primary, [aria-pressed="true"] { background:var(--accent); font-weight:600; }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:12px; }
+  .row input[type=search], .row input[type=text] { flex:1; min-width:0; background:var(--panel); }
+  textarea { width:100%; min-height:190px; background:var(--panel); margin-bottom:12px; }
+  #results { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:10px; }
+  .card { background:var(--panel); padding:8px; text-align:left; border:2px solid var(--panel); }
+  .card[aria-current="true"] { border-color:var(--accent); }
+  .card img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--panel2); display:block; }
+  .card b, .card span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; }
+  .card span, .muted { color:var(--muted); }
+  .song { display:grid; grid-template-columns:40px minmax(0,1fr) 46px; gap:8px; align-items:center; margin-bottom:6px; }
+  .song select { width:100%; }
+  .warn { color:var(--warn); }
+  aside { background:var(--panel); border-radius:20px; padding:20px; align-self:start; position:sticky; top:20px; }
+  aside h2 { margin:0; font-size:18px; }
+  #color { width:64px; height:40px; padding:6px; }
+  input[type=file] { max-width:100%; padding:4px; }
+  #preview { display:block; width:100%; max-height:45vh; aspect-ratio:210/297; object-fit:contain; background:#0a0b0e; border-radius:12px; margin:12px 0; }
+  .actions > * { flex:1; text-align:center; }
+  a.button { color:inherit; text-decoration:none; background:var(--panel2); border-radius:12px; padding:10px 16px; }
+  a.button:not([href]) { opacity:.5; }
+  #status { min-height:1.4em; margin:8px 0 0; }
+  [hidden] { display:none !important; }
+  @media (max-width:800px) { main { grid-template-columns:minmax(0,1fr); padding:12px; } aside { position:static; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>◉ Jewelcase</h1>
+
+  <section>
+    <div class="row">
+      <button id="tab-albums" aria-pressed="true">Albums</button>
+      <button id="tab-playlist" aria-pressed="false">Playlist</button>
+    </div>
+    <div id="albums">
+      <form id="search" class="row">
+        <input id="query" type="search" placeholder="Artist - Album" aria-label="Search an album">
+        <button class="primary">Search</button>
+      </form>
+      <div id="results"></div>
+    </div>
+    <div id="playlist" hidden>
+      <div class="row">
+        <input id="name" type="text" placeholder="Playlist name" aria-label="Playlist name">
+        <button id="match" class="primary">Match songs</button>
+      </div>
+      <textarea id="lines" placeholder="One song per line:  Title - Artist" aria-label="Songs"></textarea>
+      <div id="songs"></div>
+    </div>
+  </section>
+
+  <aside>
+    <h2 id="title">Nothing selected</h2>
+    <div id="subtitle" class="muted"></div>
+    <img id="preview" alt="A4 preview">
+    <div class="row">
+      <label for="color">Back colour</label>
+      <input id="color" type="color" value="#222222">
+      <button id="auto">Auto</button>
+    </div>
+    <div class="row"><label><input id="times" type="checkbox" checked> Track lengths</label></div>
+    <div class="row"><label>Own cover <input id="cover" type="file" accept="image/*"></label></div>
+    <div class="row actions">
+      <button id="print" class="primary" disabled>Print</button>
+      <a id="open" class="button" target="_blank" rel="noopener">Open PDF</a>
+      <a id="save" class="button">Save PDF</a>
+    </div>
+    <div class="muted">Print at 100% / actual size on A4.</div>
+    <p id="status" class="muted" role="status"></p>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const state = { mode: "albums", color: null, album: null, playlist: null, picks: [], cover: { albums: null, playlist: null } };
+let buildRun = 0, searchRun = 0;
+
+const status = msg => $("status").textContent = msg;
+const mmss = s => s ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : "-:--";
+
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+async function api(url, body) {
+  const res = await fetch(url, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function clearPreview() {
+  $("title").textContent = "Nothing selected";
+  $("subtitle").textContent = "";
+  $("preview").removeAttribute("src");
+  disableOutput();
+}
+
+function disableOutput() {
+  $("print").disabled = true;
+  $("open").removeAttribute("href");
+  $("save").removeAttribute("href");
+}
+
+async function rebuild() {
+  const run = ++buildRun;
+  const source = state.mode === "albums"
+    ? state.album && { id: state.album }
+    : state.playlist && { playlist: state.playlist, picks: state.picks, name: $("name").value };
+  if (!source) return clearPreview();
+  disableOutput();
+  status("Making the insert…");
+  try {
+    const out = await api("/api/build", { ...source, color: state.color, times: $("times").checked, cover: state.cover[state.mode] });
+    if (run !== buildRun) return;
+    $("title").textContent = out.title;
+    $("subtitle").textContent = out.subtitle;
+    out.preview ? $("preview").src = out.preview : $("preview").removeAttribute("src");
+    $("color").value = out.color;
+    $("open").href = $("save").href = out.pdf;
+    $("save").download = decodeURIComponent(out.pdf.split("/").pop());
+    $("print").disabled = false;
+    status(out.missingCover ? "No cover found. Add one with 'Own cover'." : "Ready.");
+  } catch (e) {
+    if (run === buildRun) status(e.message);
+  }
+}
+
+$("search").onsubmit = async event => {
+  event.preventDefault();
+  const q = $("query").value.trim();
+  if (!q) return;
+  const run = ++searchRun;
+  $("results").replaceChildren();
+  status("Searching…");
+  try {
+    const found = await api("/api/search?q=" + encodeURIComponent(q));
+    if (run !== searchRun) return;
+    if (!found.length) return status("No matches. Try 'Artist - Album'.");
+    const cards = found.map(r => {
+      const card = el("button", { className: "card", type: "button", title: r.title + " - " + r.artist },
+        el("img", { src: r.thumb, alt: "", loading: "lazy" }),
+        el("b", { textContent: r.title }), el("span", { textContent: r.artist }), el("span", { textContent: r.meta }));
+      card.onclick = () => {
+        for (const c of cards) c.removeAttribute("aria-current");
+        card.setAttribute("aria-current", "true");
+        state.album = r.id;
+        state.cover.albums = null;
+        $("cover").value = "";
+        rebuild();
+      };
+      return card;
+    });
+    $("results").append(...cards);
+    cards[0].click();
+  } catch (e) {
+    if (run === searchRun) status(e.message);
+  }
+};
+
+$("match").onclick = async () => {
+  $("match").disabled = true;
+  status("Matching songs…");
+  try {
+    const out = await api("/api/match", { text: $("lines").value });
+    state.playlist = out.playlist;
+    state.picks = out.songs.map(() => 0);
+    showSongs(out.songs);
+    await rebuild();
+    if (out.error) status("Some songs failed: " + out.error);
+  } catch (e) {
+    status(e.message);
+  }
+  $("match").disabled = false;
+};
+
+function showSongs(songs) {
+  $("songs").replaceChildren(...songs.map((song, i) => {
+    const mark = el("span"), length = el("span", { className: "muted" });
+    if (!song.found.length) {
+      mark.textContent = "! " + (i + 1);
+      mark.className = "warn";
+      length.textContent = "-:--";
+      return el("div", { className: "song" }, mark, el("span", { className: "warn", textContent: "Not found: " + song.query }), length);
+    }
+    const select = el("select", { ariaLabel: "Version of " + song.query }, ...song.found.map((c, n) =>
+      el("option", { value: n, textContent: `${c.full_title} - ${c.artist} (${c.album}, ${mmss(c.seconds)})` })));
+    const show = () => {
+      const n = select.selectedIndex, ok = song.found[n].sure || n > 0;
+      mark.textContent = (ok ? "" : "! ") + (i + 1);
+      mark.className = ok ? "muted" : "warn";
+      length.textContent = mmss(song.found[n].seconds);
+    };
+    select.onchange = () => { state.picks[i] = select.selectedIndex; show(); rebuild(); };
+    show();
+    return el("div", { className: "song" }, mark, select, length);
+  }));
+}
+
+for (const mode of ["albums", "playlist"]) {
+  $("tab-" + mode).onclick = () => {
+    state.mode = mode;
+    for (const m of ["albums", "playlist"]) {
+      $(m).hidden = m !== mode;
+      $("tab-" + m).setAttribute("aria-pressed", m === mode);
+    }
+    $("cover").value = "";
+    status("");
+    rebuild();
+  };
+}
+
+$("color").onchange = () => { state.color = $("color").value; rebuild(); };
+$("auto").onclick = () => { state.color = null; rebuild(); };
+$("times").onchange = rebuild;
+$("name").onchange = rebuild;
+$("cover").onchange = () => {
+  const file = $("cover").files[0];
+  if (!file) return;
+  const mode = state.mode, reader = new FileReader();
+  reader.onload = () => { state.cover[mode] = reader.result; rebuild(); };
+  reader.readAsDataURL(file);
+};
+
+// Desktop browsers can open the system print dialog straight away. Touch devices
+// cannot print a PDF from a hidden frame, so they get the PDF and use Share / Print.
+$("print").onclick = () => {
+  const url = $("open").getAttribute("href");
+  if (!matchMedia("(pointer: fine)").matches) return void (location.href = url);
+  $("printframe")?.remove();
+  const frame = el("iframe", { id: "printframe", src: url });
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0";
+  frame.onload = () => {
+    try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+    catch { window.open(url, "_blank"); }
+  };
+  document.body.append(frame);
+};
+</script>
+</body>
+</html>

@@ -17,6 +17,23 @@ Requires Python 3.
 pip install -r requirements.txt
 ```
 
+## Web app
+
+A small server built on Python's standard library; no extra web framework.
+
+```
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python jewelcase_web.py
+```
+
+It opens http://localhost:8000. To use it from a phone or tablet on the same
+network, run `.venv/bin/python jewelcase_web.py --lan` and open the address it prints.
+There is no password, so only do that on a network you trust.
+
+**Print** opens your system's print dialog. On phones and tablets it opens the
+PDF instead; print it from the Share menu. Choose A4 and 100% / actual size.
+
 ## Desktop app
 
 ```
@@ -49,3 +66,8 @@ python jewelcase.py "Radiohead - OK Computer"
 
 Print at **100% / actual size** on A4, cut on the crop marks, fold the spines
 along the dashed lines and slip both pieces into the case.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The libraries in `requirements.txt` keep their own
+licenses; PyMuPDF (used for the preview) is AGPL-3.0 or commercial.
