@@ -137,7 +137,8 @@ async function rebuild() {
     $("open").href = $("save").href = out.pdf;
     $("save").download = decodeURIComponent(out.pdf.split("/").pop());
     $("print").disabled = false;
-    status(out.missingCover ? "No cover found. Add one with 'Own cover'." : "Ready.");
+    const notes = [out.missingCover && "No cover found. Add one with 'Own cover'.", out.warning].filter(Boolean);
+    status(notes.join(" ") || "Ready.");
   } catch (e) {
     if (run === buildRun) status(e.message);
   }

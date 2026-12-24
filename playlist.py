@@ -95,6 +95,7 @@ def match_song(title, artist, limit=6):
             continue
         seen.add(key)
         out.append({
+            "id": it["id"],
             "title": clean_title(it.get("title", "")), "full_title": it.get("title", ""),
             "artist": it["artist"]["name"], "seconds": it.get("duration") or 0,
             "album": album.get("title", ""), "cover": album.get("cover_xl") or album.get("cover_big"),
@@ -122,6 +123,11 @@ def collage(cover_urls, title=""):
                 images.append(Image.open(io.BytesIO(data)).convert("RGB"))
         except Exception:
             pass
+    return mosaic(images, title)
+
+
+def mosaic(images, title=""):
+    """The collage itself, from already loaded images; None if there are none."""
     if not images:
         return None
     n = int(math.sqrt(len(images)))

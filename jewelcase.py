@@ -588,6 +588,7 @@ def build_pdf(path, cover, artist, title, year, discs, show_len=True, back_color
     page_w, page_h = A4
     c = canvas.Canvas(path, pagesize=A4)
     c.setTitle("%s - %s (jewel case insert)" % (artist, title))
+    c.setViewerPreference("PrintScaling", "None")  # print dialogs then default to 100%, not "fit"
 
     gap = 12 * mm
     block_h = FRONT_H * mm + gap + BACK_H * mm

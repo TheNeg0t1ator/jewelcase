@@ -155,7 +155,8 @@ def playlist_page(req):
         if cover is not None:
             cover = pl.add_title(cover, name)
     sub = "%d songs  |  %d:%02d" % (len(tracks), total // 60, total % 60)
-    return {"title": name, "artist": "", "year": "", "discs": [(None, tracks)], "subtitle": sub, "cover": cover}
+    return {"title": name, "artist": "", "year": "", "discs": [(None, tracks)], "subtitle": sub, "cover": cover,
+            "tooLong": total > pl.CD_MINUTES * 60}
 
 
 def own_cover(data_url):
@@ -205,6 +206,7 @@ def build(req):
         "preview": "data:image/png;base64," + base64.b64encode(png).decode() if png else None,
         "color": "#%02x%02x%02x" % rgb,
         "missingCover": cover is None,
+        "warning": "Too long for an %d-minute audio CD." % pl.CD_MINUTES if page.get("tooLong") else None,
     }
 
 
