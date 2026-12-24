@@ -95,6 +95,21 @@ D:/Music/roadtrip"*.
 
 PDFs are saved in `output/` unless you name another path.
 
+## Burning discs (MCP server)
+
+`burn_mcp.py` lets Claude burn audio CDs (with CD-Text, in the same track order
+as the insert) and data discs. It uses the `cdrecord` and `mkisofs` that come with
+[cdrtfe](https://cdrtfe.sourceforge.io/): unpack its zip into `~/Tools/cdrtfe`,
+or set `CDRTFE_DIR`.
+
+```
+claude mcp add --scope user disc-burner -- python /path/to/jewelcase/burn_mcp.py
+```
+
+A small window shows a progress bar while the disc is written.
+
+Then ask, for example, *"Burn D:/Music/roadtrip to an audio CD and make its cover"*.
+
 ## Printing
 
 Print at **100% / actual size** on A4, cut on the crop marks, fold the spines
